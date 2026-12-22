@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "multi.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ClientLanguageMixin",
+		"FramerateLimitTrackerMixin",
+		"GameRendererMixin",
+		"IntegratedServerMixin",
+		"KeyboardHandlerMixin",
+		"MinecraftAccess",
+		"MinecraftMixin",
+		"NetherFortressStructureMixin",
+		"OptionsMixin",
+		"PanoramaAccess",
+		"PlayerSpawnFinderMixin",
+		"ServerAccess",
+		"SpriteContentsAccess",
+		"StrongholdStructureMixin",
+		"TextureAtlasAccess"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

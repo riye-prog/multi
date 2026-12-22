@@ -1,0 +1,74 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = '1.0.0'
+group = 'multi'
+
+base {
+	archivesName = 'multi'
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${loader_version}"
+}
+
+def nativeOut = layout.buildDirectory.dir('natives/natives')
+
+tasks.register('compileNative', Exec) {
+	def source = file('src/main/native/wall.m')
+	def output = nativeOut.get().file('libmultiwall.dylib').asFile
+	inputs.file source
+	outputs.file output
+	doFirst { output.parentFile.mkdirs() }
+	commandLine 'clang', '-fobjc-arc', '-O2', '-Wall', '-arch', 'arm64', '-mmacosx-version-min=14.0', '-dynamiclib', '-fvisibility=hidden',
+		'-install_name', '@rpath/libmultiwall.dylib',
+		'-framework', 'AppKit', '-framework', 'AVFoundation', '-framework', 'CoreGraphics', '-framework', 'Foundation', '-framework', 'ImageIO', '-framework', 'Metal', '-framework', 'QuartzCore',
+		'-o', output, source
+}
+
+processResources {
+	dependsOn 'compileNative'
+	from(layout.buildDirectory.dir('natives'))
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand 'version': version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+loom {
+	runs {
+		client {
+			if (project.hasProperty('autotest')) {
+				vmArg '-Dmulti.autotest=true'
+				vmArg "-Dmulti.autotest.shot=${project.property('autotest')}"
+				if (project.hasProperty('fs')) vmArg "-Dmulti.autotest.fs=${project.property('fs')}"
+				if (project.hasProperty('seeds')) vmArg "-Dmulti.autotest.seeds=${project.property('seeds')}"
+				if (project.hasProperty('probe')) vmArg "-Dmulti.filter.probe=${project.property('probe')}"
+				if (project.hasProperty('filterArgs')) project.property('filterArgs').toString().split(',').each { vmArg "-Dmulti.filter.${it}" }
+			}
+			vmArg '-Xmx3G'
+		}
+	}
+}
+
+tasks.register('bank', JavaExec) {
+	dependsOn 'classes'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'multi.filter.Bank'
+	workingDir = file('run')
+	jvmArgs '-Xmx2G', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow'
+	if (project.hasProperty('jfr')) jvmArgs "-XX:StartFlightRecording=delay=15s,duration=40s,filename=${project.property('jfr')}"
+	if (project.hasProperty('instance')) {
+		def dir = file(project.property('instance').toString())
+		systemProperty 'multi.bank.config', new File(dir, 'config/multi-filter.properties').absolutePath
+		systemProperty 'multi.bank.out', new File(dir, 'config/multi-seeds.txt').absolutePath
+	}
+	['config', 'out', 'count', 'minutes', 'threads', 'uppers', 'perstructure', 'audit', 'spawntest', 'debug', 'bastionreach', 'fortressreach'].each { name ->
+		if (project.hasProperty(name)) systemProperty "multi.bank.${name}", project.property(name)
+	}
+	if (project.hasProperty('filterArgs')) project.property('filterArgs').toString().split(',').each { def kv = it.split('=', 2); systemProperty "multi.filter.${kv[0]}", kv[1] }
+}
