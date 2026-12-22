@@ -60,6 +60,7 @@ tasks.register('bank', JavaExec) {
 	classpath = sourceSets.main.runtimeClasspath
 	mainClass = 'multi.filter.Bank'
 	workingDir = file('run')
+	doFirst { workingDir.mkdirs() }
 	jvmArgs '-Xmx2G', '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow'
 	if (project.hasProperty('jfr')) jvmArgs "-XX:StartFlightRecording=delay=15s,duration=40s,filename=${project.property('jfr')}"
 	if (project.hasProperty('instance')) {
