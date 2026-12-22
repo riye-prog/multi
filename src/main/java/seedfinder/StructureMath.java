@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 public final class StructureMath {
 	public static final long MASK48 = (1L << 48) - 1;

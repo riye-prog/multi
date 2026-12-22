@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.util.HashMap;
 import java.util.Map;

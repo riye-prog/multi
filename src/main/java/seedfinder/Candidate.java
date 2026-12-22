@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.util.List;
 import net.minecraft.resources.ResourceKey;

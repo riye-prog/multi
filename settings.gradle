@@ -6,4 +6,4 @@ pluginManagement {
 	}
 }
 
-rootProject.name = 'multi'
+rootProject.name = 'seedfinder'

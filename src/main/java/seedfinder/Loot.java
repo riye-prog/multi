@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -13,8 +13,6 @@ import net.minecraft.server.ReloadableServerRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -75,18 +73,6 @@ public final class Loot {
 		table.getRandomItemsRaw(context, stack -> {
 			if (!stack.isEmpty()) items.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), Integer::sum);
 		});
-	}
-
-	public static void roll(ServerLevel level, ResourceKey<LootTable> key, long seed, BlockPos pos, int size, Map<Identifier, Integer> items) {
-		if (seed == 0L) return;
-		LootTable table = level.getServer().reloadableRegistries().getLootTable(key);
-		SimpleContainer inventory = new SimpleContainer(size);
-		LootParams params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos)).create(LootContextParamSets.CHEST);
-		table.fill(inventory, params, seed);
-		for (int i = 0; i < inventory.getContainerSize(); i++) {
-			ItemStack stack = inventory.getItem(i);
-			if (!stack.isEmpty()) items.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()), stack.getCount(), Integer::sum);
-		}
 	}
 
 	public static String missing(Map<Identifier, Integer> items, Map<Identifier, Integer> wanted) {

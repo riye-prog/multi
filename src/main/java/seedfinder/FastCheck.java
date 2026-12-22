@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -185,8 +185,8 @@ final class FastCheck {
 	}
 
 	private static final net.minecraft.world.level.LevelHeightAccessor SURFACE_BAND = net.minecraft.world.level.LevelHeightAccessor.create(0, 256);
-	private static final int BASTION_REACH = Integer.getInteger("multi.bank.bastionreach", 64);
-	private static final int FORTRESS_REACH = Integer.getInteger("multi.bank.fortressreach", 100);
+	private static final int BASTION_REACH = 64;
+	private static final int FORTRESS_REACH = 100;
 
 	private boolean allowedBastion(int kind) {
 		return kind != StructureMath.FORTRESS && this.cfg.bastionTypes.contains(FastFilter.BASTION_KINDS.get(kind));
@@ -277,45 +277,14 @@ final class FastCheck {
 		return new Fit(new Candidate.Nether(summary.toString(), List.copyOf(structures)), score);
 	}
 
-	void debug(long seed, StructureMath math) {
-		Plan plan = this.plan(seed & StructureMath.MASK48, math);
-		if (plan == null) {
-			System.out.println("bank: debug: no plan");
-			return;
-		}
-		for (Complex complex : plan.complexes()) {
-			System.out.println("bank: debug: complex " + complex.chunk() + " math " + math.netherComplex(seed & StructureMath.MASK48, complex.chunk().x(), complex.chunk().z())
-				+ " bastion " + (complex.bastion() == null ? "-" : complex.bastion().kind() + " stub " + complex.bastion().stub() + " near " + (int) complex.bastion().nearest(5, 12))
-				+ " fortress " + (complex.fortress() == null ? "-" : "near " + (int) complex.fortress().nearest(5, 12) + " box " + complex.fortress().box()));
-		}
-		Candidate fast = this.check(plan, seed);
-		System.out.println("bank: debug: fast " + (fast == null ? "null" : fast.targets().getFirst().nether().summary() + " " + fast.targets().getFirst().nether().structures()));
-	}
-
-	String spawnTest(int count) {
-		java.util.SplittableRandom random = new java.util.SplittableRandom(7);
-		SpawnSearch mine = new SpawnSearch((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) this.gen.overworld.generator());
+	int spawnTest(int count) {
+		java.util.SplittableRandom random = new java.util.SplittableRandom();
 		int wrong = 0;
-		long mineNanos = 0;
-		long realNanos = 0;
 		for (int i = 0; i < count; i++) {
-			long seed = random.nextLong();
-			RandomState state = RandomState.createForGenerator(this.gen.noises, seed, this.gen.overworld.generator(), this.gen.overworld.height());
-			long a = System.nanoTime();
-			ChunkPos fast = mine.find(state, (x, z) -> true);
-			long b = System.nanoTime();
-			RandomState again = RandomState.createForGenerator(this.gen.noises, seed, this.gen.overworld.generator(), this.gen.overworld.height());
-			long c = System.nanoTime();
-			ChunkPos real = this.gen.overworld.generator().getOrigin(again);
-			long d = System.nanoTime();
-			mineNanos += b - a;
-			realNanos += d - c;
-			if (!fast.equals(real)) {
-				wrong++;
-				if (wrong <= 5) System.out.println("bank: spawn test: seed " + seed + " fast " + fast + " real " + real);
-			}
+			RandomState state = RandomState.createForGenerator(this.gen.noises, random.nextLong(), this.gen.overworld.generator(), this.gen.overworld.height());
+			if (!this.search.get().find(state, (x, z) -> true).equals(this.gen.overworld.generator().getOrigin(state))) wrong++;
 		}
-		return count + " seeds, " + wrong + " wrong, fast " + String.format("%.2f", mineNanos / 1e6 / count) + " ms, real " + String.format("%.2f", realNanos / 1e6 / count) + " ms, samples per seed " + (mine.samples / count);
+		return wrong;
 	}
 
 	private record Probe(ChunkPos chunk, BoundingBox box) {

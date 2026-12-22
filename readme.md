@@ -1,122 +1,90 @@
-# multi
+# seedfinder
 
-a world picker for minecraft 26.4.1 speedrun practice on mac. it makes a handful of worlds in the background and shows you what each one looks like from the spawn point, first person, on a wall inside the game window that looks like it belongs in the vanilla menus. click one and you drop straight into it.
+finds minecraft 26.4.1 seeds for speedrun practice. you say what you want near spawn and in the nether, it writes the seeds that have it to a file. it runs in a terminal, no game window and no mods.
+
+this is the seed finder from [multi](https://github.com/riye-prog/multi/tree/main) as its own program. it runs the game's real world generation code, so positions, portal frames and portal chests are what you get in the actual world.
 
 ## what you need
 
-- an apple silicon mac on macos 14 or newer
-- minecraft 26.4.1 with fabric loader 0.20.1 or newer (the same jar still works on 26.4)
 - java 25
 
-no fabric api needed. works with the vanilla renderer and with mcopt (the direct metal renderer).
+that's it. the first build downloads the minecraft server from mojang, it isn't included here. only tested on an apple silicon mac.
 
 ## setup
 
-1. run `./gradlew build`
-2. copy `build/libs/multi-1.0.0.jar` into your `mods` folder
-3. start the game
+```
+git clone -b seedfinder https://github.com/riye-prog/multi.git seedfinder
+cd seedfinder
+./gradlew installDist
+```
 
-building needs the xcode command line tools because the wall itself is a small native metal library that gets packed into the jar.
+then run it:
 
-## how to use it
+```
+build/install/seedfinder/bin/seedfinder --minutes 30
+```
 
-- `f6` or `f7` on the title screen opens the wall. `f6` in a world leaves it and goes back to the wall (also works from the pause menu and the death screen)
-- `f7` in a world is reset: it jumps to the next world you locked, or back to the wall if you locked none. on the wall it rerolls every world you did not lock
-- left click plays a world
-- right click or shift click locks a world so it stays queued. click again to unlock
-- middle click rerolls just that one
-- `enter` plays the one under the mouse, `esc` closes the wall
+or build and run in one go with `./gradlew run --args="--minutes 30"`.
 
-both keys can be changed in the normal controls menu.
+the first run makes a `config.properties` with the defaults. change it and run again. stop whenever you want with ctrl+c, every seed is saved the moment it's found.
 
-## reading the wall
+## options
 
-no text, just the game's own gui bits:
+- `--minutes` how long to search (default 10)
+- `--count` stop after this many seeds
+- `--threads` how many threads to use (default all of them)
+- `--config` settings file (default `config.properties`)
+- `--out` where seeds go (default `seeds.txt`). new ones are added to the end, ones already in there are skipped
+- `--check` check one seed against your settings instead of searching, and show where the structures are. can be repeated
+- `--stats` print where the time goes and why seeds get dropped
+- `--audit` check every nth portal seed again the slow way, to be sure the shortcuts are right
+- `--selftest` compare the shortcuts with the real game code on that many random seeds
+- `--help` the short version of this list
 
-- grey frame: a world. white outline and a play arrow: the one under your mouse
-- dirt with an xp bar: still generating, the bar is how far along it is
-- pale green hotbar frame with a lock: locked. the eyes of ender next to the lock are its place in the queue, one eye is next up
+## the seeds file
 
-everything comes from the game's textures, so resource packs restyle the wall too. the background is the title screen panorama and follows your gui scale, menu blur and panorama speed settings.
+one seed per line, split by tabs: seed, score, spawn structure, what's in the nether.
 
-## picking a world
+```
+-4040647952781301901	50	ruined_portal	housing bastion 42, fortress 0 from nether 1 0
+```
 
-the preview you click grows to fill the window and stays up while the real world loads behind it. as soon as you can move, it follows your camera, and it fades into the game once the terrain is built and the frames are steady (4 seconds at most). attacking, using an item or opening any screen skips the wait. resetting into a locked world works the same way.
+the score is the distance to the spawn structure plus the distance to the bastion and the fortress, so lower is better. to see the best ones first:
+
+```
+sort -k2n seeds.txt | head
+```
 
 ## settings
 
-`config/multi.properties` shows up after the first launch.
+- `spawn` which spawn structures count, any one of them is enough: `village`, `ruined_portal`, `shipwreck`, `beached_shipwreck`, `desert_temple`, `jungle_temple`, `buried_treasure`. leave it empty to only look at the nether
+- `spawn_distance` how far from spawn the structure can be, in blocks, 16 to 512 (default 128)
+- `village_blacksmith` the village needs a blacksmith (weaponsmith) house
+- `village_allow_abandoned` allow zombie villages
+- `portal_completable` the portal frame can be finished with the obsidian in its chest, and has no crying obsidian in the frame
+- `portal_lighter` the portal chest has flint and steel or a fire charge
+- `portal_allow_buried` allow portals deep underground
+- `ruined_portal_items` items the portal chest needs, like `gold_ingot:8,obsidian:2`
+- `nether` check the nether at all
+- `bastion_distance` max distance from where you enter the nether to the closest part of the bastion, in nether blocks. the entry is the ruined portal divided by 8 for portal spawns, otherwise spawn divided by 8. 0 means no bastion needed
+- `fortress_distance` same for the fortress
+- `bastion_types` which bastions are ok: `housing`, `stables`, `treasure`, `bridge`
+- `nether_avoid_biomes` biomes you don't want at the nether entry (default `basalt_deltas`)
 
-- `worlds` how many previews, 1 to 16 (default 4)
-- `prepare_distance` how far each world is generated before you pick it, in chunks. default is 24. 0 means just follow your render distance. the preview itself only draws out to your render distance (same as the game would), the rest is generated quietly after the previews are up. big numbers eat memory: 24 is about 2400 chunks per waiting world
-- `parallel` how many worlds generate at once (default 2)
-- `volume` pop sound volume, 0 to 1
-- `generate_while_playing` leave this false if you want zero cost while you are in a run
-- `delete_abandoned` also delete worlds you played and left
-- `difficulty` peaceful, easy, normal, hard or hardcore
+a typo in the settings stops the program and tells you what's wrong.
 
 ## good to know
 
-- background worlds are fully frozen while you are in a world, so nothing is running behind your run
-- worlds you never played get deleted. ones you played are kept unless you turn on `delete_abandoned`
-- every background world is a real server sitting in memory. on an 8 gb machine keep `worlds` around 4 to 6
-- previews are built with the game's own block, water and lighting code and follow your video settings: render distance, fov, brightness, clouds (off, fast, fancy), smooth lighting, biome blend, mipmaps and leaves. worlds made before you change a setting keep the old look until you reroll them
-- a bigger render distance means more world to generate per preview, so the wall fills in slower
-- once every preview is up, each world keeps generating a few chunks past your render distance in the background. that's what makes the whole view pop in instantly when you pick one. click a world before that finishes (a few seconds after the last preview appears) and the far edge loads in the normal way
-- the preview is the real spawn spot, the mod picks it early and reuses it when you join
-- this is a practice tool, it is not legal for leaderboard runs
+- ruined portals are the fast ones, expect a lot more of them than anything else. villages are slow because the whole village has to be laid out to know if it has a blacksmith. if you pick portals and something else, half the threads go to each
+- chest items are only checked for ruined portals. for other structures you know it's there and how far it is, not what's in the chests
+- strict settings mean fewer seeds, loosen the distances if nothing shows up
 
-## filtered seeds
+## using the seeds in multi
 
-turn this on and every world on the wall comes from a filtered seed instead of a random one. it's off by default. set `enabled=true` in `config/multi-filter.properties` (the file shows up after the first launch) and restart.
-
-it works in two steps, both using the game's own world generation code, nothing copied or guessed:
-
-1. a few background threads roll seeds and run the real structure code without making a world. they check where spawn lands, whether one of your spawn structures is close enough (and for villages, whether it has a blacksmith), and whether the nether has a bastion and a fortress near where your portal would come out
-2. seeds that pass become wall worlds. before a world shows its preview it loads the structure, rolls the actual chest loot and looks at the actual portal blocks. if it doesn't meet your rules the world gets thrown out and the next seed takes its slot. it also double checks that the structures step 1 predicted really exist, and logs a warning if they ever don't
-
-so a world only shows up on the wall if it really has what you asked for.
-
-### settings
-
-- `enabled` turn the filter on
-- `spawn` which spawn structures count, any one of them is enough: `village`, `ruined_portal`, `shipwreck`, `beached_shipwreck`, `desert_temple`, `jungle_temple`, `buried_treasure`. leave it empty to only filter the nether
-- `spawn_distance` how far from spawn the structure can be, in blocks (default 128)
-- `village_blacksmith` village needs a blacksmith (weaponsmith) house. the village item count then only looks at the blacksmith chest
-- `village_allow_abandoned` allow zombie villages
-- `portal_completable` the ruined portal frame can be finished with the obsidian in its chest, and has no crying obsidian in the frame
-- `portal_lighter` the portal chest has flint and steel or a fire charge
-- `portal_allow_buried` allow portals deep underground
-- `<type>_items` items the structure's chests need between them, like `village_items=iron_ingot:3` or `shipwreck_items=iron_ingot:3,gold_ingot:4`. empty means no item rule. defaults are 3 iron for village, shipwreck and buried treasure
-- `nether` check the nether
-- `bastion_distance` max distance from your nether entry to the closest part of the bastion, in nether blocks. the entry is the ruined portal divided by 8 for portal spawns, otherwise spawn divided by 8. 0 means no bastion needed
-- `fortress_distance` same for the fortress
-
-seeds that pass get a score (spawn structure distance + bastion distance + fortress distance, lower is better). the finder keeps a pool of the best ones it's found and always hands out the best first, and it keeps hunting for better ones for a minute after the pool fills up. tighten the distances if you only want really good nethers
-- `bastion_types` which bastions are ok: `housing`, `stables`, `treasure`, `bridge`
-- `nether_avoid_biomes` biomes you don't want at the nether entry (default `basalt_deltas`)
-- `threads` how many threads roll seeds (default 3)
-
-### good to know
-
-- the log says how many seeds were checked, how many passed each step, and why worlds got thrown out, look for `multi filter`
-- strict rules mean slower worlds. tight distances plus item rules can take a while per world, loosen them if the wall sits empty
-- the seed search pauses while you're in a run, same as the background worlds (unless `generate_while_playing` is on)
-- the nether part measures from spawn divided by 8, so build your portal near spawn
-- like the rest of multi, this is for practice only
-
-### seed bank
-
-the filter can also run on its own, outside the game, and stash passing seeds in a file. the wall eats seeds from that file first, so it fills up right away instead of searching while you wait.
-
-build it from this folder:
+the file has the same format as multi's seed bank. point it at your instance and the wall uses those seeds first:
 
 ```
-./gradlew bank -Pinstance="/path/to/your/instance/minecraft" -Pminutes=30
+build/install/seedfinder/bin/seedfinder --minutes 30 --config "/path/to/minecraft/config/multi-filter.properties" --out "/path/to/minecraft/config/multi-seeds.txt"
 ```
 
-- it reads `config/multi-filter.properties` from that instance and appends to `config/multi-seeds.txt` there
-- `-Pcount` stops early after that many seeds (default 100000), `-Pthreads` picks how many cores to use (default all of them)
-- bank seeds are ruined portal spawns only, since village layouts are way too slow to bank. the portal frame, the chest loot, buried or not, and the bastion and fortress distances are all checked before a seed goes in
-- seeds the wall has used go into `config/multi-seeds-used.txt` so they don't come back. delete both files to start over
-- every bank seed still gets the normal check again when the wall loads it, so a bank made with an old config can't sneak bad worlds in
+it only reads multi's settings, it never changes them. multi checks every seed again in the real world, chests included, before it shows up on the wall.

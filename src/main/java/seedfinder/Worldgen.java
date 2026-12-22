@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -22,7 +22,6 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.server.WorldStem;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -109,8 +108,6 @@ public final class Worldgen implements AutoCloseable {
 		return out.toString();
 	}
 
-	public final java.util.concurrent.atomic.AtomicLongArray lootStats = new java.util.concurrent.atomic.AtomicLongArray(4);
-
 	private final WorldStem stem;
 	private final LevelStorageSource.LevelStorageAccess storage;
 	final RegistryAccess.Frozen registries;
@@ -125,10 +122,10 @@ public final class Worldgen implements AutoCloseable {
 	record Dimension(ResourceKey<Level> level, ChunkGenerator generator, LevelHeightAccessor height) {
 	}
 
-	public static CompletableFuture<Worldgen> load(Executor main, Path gameDirectory, DataFixer fixer) {
+	public static CompletableFuture<Worldgen> load(Executor main, Path workspace, DataFixer fixer) {
 		PackRepository packs = ServerPacksSource.createVanillaTrustedRepository();
 		LevelSettings settings = new LevelSettings(
-			"multi-filter", GameType.SURVIVAL, new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), false, WorldDataConfiguration.DEFAULT
+			"seedfinder", GameType.SURVIVAL, new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), false, WorldDataConfiguration.DEFAULT
 		);
 		WorldOptions options = new WorldOptions(0L, true, false);
 		WorldLoader.PackConfig packConfig = new WorldLoader.PackConfig(packs, WorldDataConfiguration.DEFAULT, false, false);
@@ -140,16 +137,16 @@ public final class Worldgen implements AutoCloseable {
 				new LevelDataAndDimensions.WorldDataAndGenSettings(new PrimaryLevelData(settings, complete.specialWorldProperty(), complete.lifecycle()), new WorldGenSettings(options, dimensions)),
 				complete.dimensionsRegistryAccess()
 			);
-		}, WorldStem::new, Util.backgroundExecutor(), main).thenApplyAsync(stem -> new Worldgen(stem, gameDirectory, fixer), Util.backgroundExecutor());
+		}, WorldStem::new, Util.backgroundExecutor(), main).thenApplyAsync(stem -> new Worldgen(stem, workspace, fixer), Util.backgroundExecutor());
 	}
 
 	private final Loot loot;
 
-	private Worldgen(WorldStem stem, Path gameDirectory, DataFixer fixer) {
+	private Worldgen(WorldStem stem, Path workspace, DataFixer fixer) {
 		this.stem = stem;
 		this.registries = stem.registries().compositeAccess();
 		try {
-			this.storage = LevelStorageSource.createDefault(gameDirectory.resolve("multi-filter")).createAccess("templates");
+			this.storage = LevelStorageSource.createDefault(workspace).createAccess("templates");
 		} catch (IOException e) {
 			stem.close();
 			throw new UncheckedIOException(e);
@@ -280,7 +277,6 @@ public final class Worldgen implements AutoCloseable {
 				StructureStart start = this.generate(complexes, this.nether, netherStructures, netherSampler, chunk);
 				if (start == null) continue;
 				ResourceKey<Structure> key = this.structures.getResourceKey(start.getStructure()).orElse(null);
-				if (DEBUG == seed) System.out.println("bank: debug: slow start " + chunk + " " + key + " box " + start.getBoundingBox() + " near " + (int) nearest(start, 5, 12) + " kind " + bastionKind(start));
 				if (BuiltinStructures.BASTION_REMNANT.equals(key)) {
 					String kind = bastionKind(start);
 					if (kind != null && cfg.bastionTypes.contains(kind)) netherStarts.add(new NetherStart(key, kind, chunk, start));
@@ -306,7 +302,7 @@ public final class Worldgen implements AutoCloseable {
 			if (nether == null) continue;
 			targets.add(new Candidate.Target(spot.type(), spot.structure(), spot.chunk(), spot.start().getBoundingBox(), spot.predicted(), nether.nether(), spot.distance() + nether.score()));
 		}
-		if (!villageChunks.isEmpty() && (targets.isEmpty() || !QUICK)) {
+		if (!villageChunks.isEmpty()) {
 			Scored nether = needNether ? this.netherAt(netherStarts, netherSampler, Math.floorDiv(spawnX, 8), Math.floorDiv(spawnZ, 8), cfg, needBastion, needFortress) : new Scored(Candidate.Nether.NONE, 0);
 			mark = System.nanoTime();
 			for (ChunkPos chunk : nether == null ? List.<ChunkPos>of() : villageChunks) {
@@ -387,9 +383,6 @@ public final class Worldgen implements AutoCloseable {
 		}
 	}
 
-	static final long DEBUG = Long.getLong("multi.bank.debug", 0L);
-	public static final boolean QUICK = Boolean.getBoolean("multi.filter.quick");
-
 	PortalCheck portal(StructureStart start, long seed, FilterConfig cfg) {
 		if (start.getPieces().isEmpty() || !(start.getPieces().getFirst() instanceof RuinedPortalPiece piece)) {
 			return new PortalCheck(null, false);
@@ -426,21 +419,11 @@ public final class Worldgen implements AutoCloseable {
 
 	Map<Identifier, Integer> portalLoot(Structure structure, StructureTemplate template, StructurePlaceSettings settings, BlockPos at, long seed) {
 		int[] slot = this.decorationSlot.get(structure);
-		if (slot == null) {
-			this.lootStats.incrementAndGet(0);
-			return null;
-		}
+		if (slot == null) return null;
 		List<StructureTemplate.StructureBlockInfo> chests = template.filterBlocks(at, settings, Blocks.CHEST);
-		if (chests.size() != 1 || chests.getFirst().nbt() == null) {
-			this.lootStats.incrementAndGet(1);
-			return null;
-		}
+		if (chests.size() != 1 || chests.getFirst().nbt() == null) return null;
 		Identifier table = Identifier.tryParse(chests.getFirst().nbt().getStringOr("LootTable", ""));
-		if (table == null || table.getPath().isEmpty()) {
-			this.lootStats.incrementAndGet(2);
-			return null;
-		}
-		this.lootStats.incrementAndGet(3);
+		if (table == null || table.getPath().isEmpty()) return null;
 		BlockPos center = template.getBoundingBox(settings, at).getCenter();
 		WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(0L));
 		long decoration = random.setDecorationSeed(seed, (center.getX() >> 4) << 4, (center.getZ() >> 4) << 4);
@@ -467,12 +450,6 @@ public final class Worldgen implements AutoCloseable {
 			spawns.add(spread);
 		}
 		return new FastFilter(nether, spawns, cfg, spawnRange);
-	}
-
-	public double originDistance(long seed) {
-		RandomState state = RandomState.createForGenerator(this.noises, seed, this.overworld.generator, this.overworld.height);
-		ChunkPos origin = this.overworld.generator.getOrigin(state);
-		return Math.sqrt((double) origin.getMiddleBlockX() * origin.getMiddleBlockX() + (double) origin.getMiddleBlockZ() * origin.getMiddleBlockZ());
 	}
 
 	public int[] selfTest(long seed, StructureMath math, List<ResourceKey<StructureSet>> overworldSets) {

@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Set;

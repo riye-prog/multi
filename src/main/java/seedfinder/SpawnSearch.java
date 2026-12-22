@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -18,7 +18,6 @@ final class SpawnSearch {
 	private long bestTotal;
 	private int bestX;
 	private int bestZ;
-	long samples;
 
 	SpawnSearch(NoiseBasedChunkGenerator generator) {
 		this.targets = generator.generatorSettings().value().spawnTarget();
@@ -61,7 +60,6 @@ final class SpawnSearch {
 	}
 
 	private long fitness(int blockX, int blockZ) {
-		this.samples++;
 		int x = QuartPos.toBlock(QuartPos.fromBlock(blockX));
 		int z = QuartPos.toBlock(QuartPos.fromBlock(blockZ));
 		long best = Long.MAX_VALUE;

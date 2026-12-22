@@ -1,4 +1,4 @@
-package multi.filter;
+package seedfinder;
 
 public final class FortressLock {
 	public static final Object LOCK = new Object();
